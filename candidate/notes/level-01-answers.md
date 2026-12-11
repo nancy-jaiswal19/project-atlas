@@ -1,0 +1,11 @@
+Answer 1 -
+I used JavaScript (`missionController.js`) so the same controller runs smoothly in both the CLI simulator and the browser viewer. Instead of hardcoding paths, `navigateSafely()` reads obstacle bounds from `scanEnvironment()` at runtime and tests a set of candidate 3D routes: direct moves, high over-wall arcs (`z = 0.66–0.84 m`), inner/outer X-corridor detours, and `±Y` side bypasses around obstacles. Each route is checked step-by-step using `solveIK()` and `checkCollision()`, and the first completely collision-free joint plan gets executed.
+
+Answer 2 -
+Swept collision checking across the full arm and carried box mattered the most. Early on, even when the gripper cleared the `0.42 m` partition wall at `z = 0.56 m`, the lower `forearm` link still clipped the top edge mid-motion, and inner racks caught the `upper_arm` during tight pull-backs. Raising the over-wall clearance height to `0.72–0.84 m` and adding 2-point rectangular X/Y detours around tall pillars fixed those mid-trajectory collisions, while a linear descent to `30 mm` above Station B kept releases safely under the `45 mm` drop limit.
+
+Answer 3 -
+To handle the `±10 mm` sensor noise in `soak_test_fault`, `graspWithRetry()` re-queries `getObjectPose('EM-01')` on every attempt and moves straight to the reported center without adding extra XY offsets, letting the `32 mm` grasp envelope absorb the noise. It also re-reads `scanEnvironment()` after picking so it catches Station B's `+40 mm` Y shift. When `closeGripper()` hits `GRIPPER_SLIP_FAULT`, the controller calls `openGripper()`, lifts back to the approach height, and retries cleanly up to three times.
+
+Answer 4 -
+I added `candidate/experiments/custom_obstacle.json`, which combines a shifted central partition wall (`[0.48, 0.02, 0.21]`) with a `0.50 m` cylindrical side post (`[0.34, -0.14, 0.25]`), and verified that the controller passes it with zero collisions and `0.00 mm` placement error. A narrow S-shaped maze requiring three or more sequential turns, or a target requiring rotated yaw placement, could still break the current route templates. Instead of guessing response schemas, I logged the raw JSON outputs of `inspectGripper()` and `checkCollision()` directly in the simulator to verify that `data.colliding === false` was the actual collision flag.
